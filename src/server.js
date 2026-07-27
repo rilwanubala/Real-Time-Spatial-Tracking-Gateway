@@ -132,6 +132,7 @@ export function createServer({ port, heartbeatMs, maxPayloadBytes, connRateLimit
         const count = ipConnectionCount.get(trackedIp) ?? 1;
         if (count <= 1) {
           ipConnectionCount.delete(trackedIp);
+          connRateLimiter.cleanup(trackedIp);
         } else {
           ipConnectionCount.set(trackedIp, count - 1);
         }
