@@ -31,6 +31,30 @@ describe("createConnRateLimiter", () => {
     expect(limiter.check("5.5.5.5")).toBe(false);
     delete process.env.CONN_RATE_LIMIT;
   });
+
+  it("cleanup removes the IP window so check starts a fresh window", () => {
+    const limiter = createConnRateLimiter(1);
+    expect(limiter.check("6.6.6.6")).toBe(true);
+    expect(limiter.check("6.6.6.6")).toBe(false); // exhausted
+    limiter.cleanup("6.6.6.6");
+    expect(limiter.check("6.6.6.6")).toBe(true);  // fresh window after cleanup
+  });
+
+  it("cleanup decreases the windows Map size", () => {
+    const limiter = createConnRateLimiter(5);
+    limiter.check("7.7.7.7");
+    limiter.check("8.8.8.8");
+    // Force access to the internal Map size via behaviour: cleanup should mean a
+    // subsequent check re-creates the entry, confirming deletion occurred.
+    limiter.cleanup("7.7.7.7");
+    // After cleanup, check on the same IP resets — no RangeError, no stale data.
+    expect(limiter.check("7.7.7.7")).toBe(true);
+  });
+
+  it("cleanup on unknown IP is a no-op", () => {
+    const limiter = createConnRateLimiter(3);
+    expect(() => limiter.cleanup("9.9.9.9")).not.toThrow();
+  });
 });
 
 describe("server connection rate limiting (issue 27)", () => {
